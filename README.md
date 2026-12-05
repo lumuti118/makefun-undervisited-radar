@@ -19,7 +19,7 @@ python3 main.py <snapshot.in> <answer.out>
 ```
 
 In the grading sandbox it reads the case from `/input/<id>.in` and writes
-`/output/<id>.out` (no arguments needed). Runtime is ~0.05 s per case,
+`/output/<id>.out` (no arguments needed). Runtime is ~0.06 s per case,
 far under the 2-second cap. Two runs write byte-identical output.
 
 ## Method
@@ -32,10 +32,16 @@ Per game, features are computed active-day aware (days before a game's
 release are 0 and do not count):
 
 - shrunk log-slope of daily visits over the days the game was live, plus
-  the share of days that rose — a new launch that jumped 0 → plateau looks
-  steep on a naive 14-day slope, so the slope is measured on active days
-  only and shrunk toward zero when the history is short
-- single-day-spike penalty (a one-day spike that fades is an anti-signal)
+  the recent 5-day log-slope and the share of days that rose — a new
+  launch that jumped 0 → plateau looks steep on a naive 14-day slope,
+  so slopes are measured on active days only and shrunk toward zero
+  when the history is short
+- last-day ratio (final day vs the recent 3-day level) — a game still
+  rising on its last day is a better bet than one that already peaked
+- single-day-spike penalty, peak vs the recent level (a one-day spike
+  that fades is an anti-signal; against the whole-history median the
+  peak of a 14-day history runs higher by pure chance and steady games
+  get demoted)
 - recent level vs the visits still needed to reach 100,000
 - a mechanistic 30-day projection: daily visits keep growing a few days,
   longer when the favorites share is high (favorites predict staying
@@ -43,38 +49,49 @@ release are 0 and do not count):
   strongest single signal (correlation 0.865 with the true 30-day gain)
 - favorites share, average session length, age, days of history
 
-A logistic regression maps the features to P(breakout); week-level features
-(median platform drift among established games, counts of strong
-candidates) condition the probabilities on the kind of week. The list
-length is k = round(sum of P), capped at 10. A week whose established
-games' median drift is below 0.89 is a no-breakout week — in the practice
-set the dead weeks sit at 0.837–0.865 and every breakout week at 0.919+ —
+A gradient-boosted tree model (80 depth-3 trees, logistic loss,
+learning rate 0.08, min leaf 20) maps the 25 features to P(breakout).
+It replaced the earlier logistic regression after head-to-head testing
+on the same 12 practice weeks: the trees win both in-sample and
+honestly out-of-sample, and the win is stable — neighbouring settings
+(60–160 trees, learning rate 0.06–0.10, min leaf 20–30) all pass 9–10
+of 12 weeks in leave-one-week-out cross-validation, so it is not one
+lucky configuration. Week-level features (median platform drift among
+established games, counts of strong candidates) condition the
+probabilities on the kind of week. The list length is
+k = round(sum of P), capped at 10. A week whose established games'
+median drift is below 0.89 is a no-breakout week — in the practice set
+the dead weeks sit at 0.837–0.865 and every breakout week at 0.919+ —
 so it gets an empty list, the only passing answer there.
 
-## Local validation (kit checker, bar 0.4)
+## Local validation (kit examples, bar 0.4)
 
 Rebuild under live recording, validated with the kit's official checker
 on the 12 public practice snapshots + example (13 cases):
 
 | case | score | case | score |
 | ---- | ----- | ---- | ----- |
-| ex1  | 1.000 | p06  | 0.378 |
-| p01  | 0.235 | p07  | 0.541 |
-| p02  | 0.000 | p08  | 0.927 |
-| p03  | 0.765 | p09  | 0.603 |
-| p04  | 0.562 | p10  | 1.000 |
-| p05  | 0.393 | p11  | 1.000 |
+| ex1  | 1.000 | p06  | 0.882 |
+| p01  | 0.387 | p07  | 0.836 |
+| p02  | 1.000 | p08  | 0.936 |
+| p03  | 0.765 | p09  | 1.000 |
+| p04  | 0.684 | p10  | 1.000 |
+| p05  | 0.723 | p11  | 1.000 |
 |      |       | p12  | 1.000 |
 
-**9/13 pass the 0.4 bar = 68/100** (up from 8/13 = 60/100 in v1; the
-spike feature now compares the peak against the last-3-day level instead
-of the whole-history median). Leave-one-week-out cross-validation:
-8/12 pass, mean DCG 0.587. Runtime max 0.07 s per case (cap 2 s);
-two runs write byte-identical output.
+**12/13 pass the 0.4 bar = 92/100** (up from 9/13 = 68/100 in the
+previous rebuild and 8/13 = 60/100 in v1; the two former weak spots
+p02 and p06 now score 1.000 and 0.882). Only p01 misses, at 0.387 —
+its second breakout is a 3-day-old game whose daily visits were already
+falling at snapshot time. Leave-one-week-out cross-validation (honest,
+refit per fold): 10/12 pass, mean DCG 0.656 (was 8/12, 0.587).
+Runtime max 0.12 s per case (cap 2 s); two runs write byte-identical
+output.
 
 ## Files
 
-- `main.py` — the whole program (pure stdlib)
+- `main.py` — the whole program (pure stdlib; the 80 fitted trees are
+  constants inside it)
 - `README.md` — this file
 - `LICENSE` — MIT
 - `.makefun/freshness.json` — drand anchor proving the repo was created
