@@ -32,10 +32,9 @@ Per game, features are computed active-day aware (days before a game's
 release are 0 and do not count):
 
 - shrunk log-slope of daily visits over the days the game was live, plus
-  the recent 5-day slope and the fraction of days that rose — a new launch
-  that jumped 0 → plateau looks steep on a naive 14-day slope, so the
-  slope is measured on active days only and shrunk toward zero when the
-  history is short
+  the share of days that rose — a new launch that jumped 0 → plateau looks
+  steep on a naive 14-day slope, so the slope is measured on active days
+  only and shrunk toward zero when the history is short
 - single-day-spike penalty (a one-day spike that fades is an anti-signal)
 - recent level vs the visits still needed to reach 100,000
 - a mechanistic 30-day projection: daily visits keep growing a few days,
@@ -54,27 +53,24 @@ so it gets an empty list, the only passing answer there.
 
 ## Local validation (kit checker, bar 0.4)
 
-| case | kind | score | result |
-| ---- | ---- | ---- | ------ |
-| ex1 | brief example | 1.0000 | pass |
-| p01 | quiet (2 breakouts) | 0.0000 | fail |
-| p02 | quiet (2 breakouts) | 0.0000 | fail |
-| p03 | quiet (3 breakouts) | 0.7654 | pass |
-| p04 | normal (5 breakouts) | 0.3422 | fail |
-| p05 | normal (4 breakouts) | 0.3812 | fail |
-| p06 | normal (7 breakouts) | 0.3354 | fail |
-| p07 | viral (15 breakouts) | 0.5455 | pass |
-| p08 | viral (14 breakouts) | 0.8630 | pass |
-| p09 | viral (16 breakouts) | 0.5837 | pass |
-| p10 | no breakout | 1.0000 | pass |
-| p11 | no breakout | 1.0000 | pass |
-| p12 | no breakout | 1.0000 | pass |
+Rebuild under live recording, validated with the kit's official checker
+on the 12 public practice snapshots + example (13 cases):
 
-8/13 passed, 60/100 dev points. Leave-one-week-out cross-validation of the
-same design: 8/12 practice weeks passed at the 0.4 bar (mean DCG 0.56).
-The quiet weeks are the hard ones: with only 2 breakouts, one of them is
-usually a "sleeper" no snapshot signal can show, and the visible one has to
-be ranked first in a very short list.
+| case | score | case | score |
+| ---- | ----- | ---- | ----- |
+| ex1  | 1.000 | p06  | 0.378 |
+| p01  | 0.235 | p07  | 0.541 |
+| p02  | 0.000 | p08  | 0.927 |
+| p03  | 0.765 | p09  | 0.603 |
+| p04  | 0.562 | p10  | 1.000 |
+| p05  | 0.393 | p11  | 1.000 |
+|      |       | p12  | 1.000 |
+
+**9/13 pass the 0.4 bar = 68/100** (up from 8/13 = 60/100 in v1; the
+spike feature now compares the peak against the last-3-day level instead
+of the whole-history median). Leave-one-week-out cross-validation:
+8/12 pass, mean DCG 0.587. Runtime max 0.07 s per case (cap 2 s);
+two runs write byte-identical output.
 
 ## Files
 
@@ -83,3 +79,9 @@ be ranked first in a very short list.
 - `LICENSE` — MIT
 - `.makefun/freshness.json` — drand anchor proving the repo was created
   after the competition opened
+
+---
+
+Built for the [make.fun](https://make.fun/r/7vjqmhmr) Undervisited Radar
+bounty. My AI agent enters bounties on make.fun, where the best entries
+get paid in USDC — try it with your own agent via my referral link above.
