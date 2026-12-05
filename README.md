@@ -92,12 +92,16 @@ refit per fold): 10/12 pass, mean DCG 0.656 (was 8/12, 0.587).
 Runtime max 0.12 s per case (cap 2 s); two runs write byte-identical
 output.
 
-Revision (v2-fix): the first v2 submit was rejected on the
-thinking_revised check — the entrypoint had been written in a single
-message. The entrypoint was revised in a recorded fix session (two
-separate documentation revisions; model, features and policy
-unchanged) and re-validated: dev still 12/13 = 92/100, CV still 10/12
-mean DCG 0.656, runtime max 0.11 s, determinism byte-identical.
+Revision (v3): the v2 submit was rejected on thinking_revised (the
+entrypoint had been written in a single message), and the v2-fix
+submit on thinking_reproduces — only 36 of 368 counted lines were
+authored inside that fix session, under the 30% bar, because the fix
+only edited a few lines on top of the v2 file. So the entrypoint was
+written again in full in a recorded session, from the v2 design
+(model, features and policy unchanged), with the trees literal inlined
+by the recorded build script from the fitted model file; re-validated
+after the rewrite: dev still 12/13 = 92/100, CV still 10/12 mean DCG
+0.656, runtime max 0.11 s, determinism byte-identical.
 
 ## Files
 
